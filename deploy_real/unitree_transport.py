@@ -52,6 +52,7 @@ class UnitreeTransport:
         self.command_factory = unitree_hg_msg_dds__LowCmd_
         self.publisher = None
         self.subscriber = None
+        self._reader = None
         self._closed = False
         ChannelFactoryInitialize(domain_id, network)
         try:
@@ -59,10 +60,25 @@ class UnitreeTransport:
                 self.publisher = ChannelPublisher(lowcmd_topic, LowCmd_)
                 self.publisher.Init()
             self.subscriber = ChannelSubscriber(lowstate_topic, LowState_)
-            self.subscriber.Init(self._callback, 10)
+            # The SDK listener decodes every LowState on the DDS receive thread,
+            # which can starve MotionSwitcher replies on the Jetson.
+            self.subscriber.Init()
+            self._reader = threading.Thread(target=self._read_states, name='lowstate', daemon=True)
+            self._reader.start()
         except BaseException:
             self.close()
             raise
+
+    def _read_states(self):
+        while not self._closed:
+            try:
+                message = self.subscriber.Read(timeout=0.05)
+            except Exception as exc:
+                with self.lock:
+                    self.last_error = f'LowState read failed: {exc}'
+                return
+            if message is not None:
+                self._callback(message)
 
     def _callback(self, message):
         try:
@@ -142,6 +158,8 @@ class UnitreeTransport:
 
     def close(self):
         self._closed = True
+        if self._reader is not None and self._reader.is_alive():
+            self._reader.join()
         if self.subscriber is not None:
             self.subscriber.Close()
         if self.publisher is not None:

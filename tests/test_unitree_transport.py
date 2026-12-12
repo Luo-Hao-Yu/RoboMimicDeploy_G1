@@ -19,6 +19,7 @@ class TransportTests(unittest.TestCase):
         with patch('unitree_sdk2py.core.channel.ChannelFactoryInitialize') as factory, \
              patch('unitree_sdk2py.core.channel.ChannelSubscriber') as subscriber, \
              patch('unitree_sdk2py.core.channel.ChannelPublisher') as publisher:
+            subscriber.return_value.Read.return_value=None
             transport=UnitreeTransport('lo',0,SLOTS,enable_output=False)
             factory.assert_called_once_with(0,'lo')
             publisher.assert_not_called()
@@ -26,6 +27,42 @@ class TransportTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):transport.send(np.zeros(23),np.zeros(23),np.zeros(23),4)
             transport.close()
             subscriber.return_value.Close.assert_called_once()
+
+    def test_lowstate_read_and_decode_off_dds_listener(self):
+        received=threading.Event()
+        message=self.message()
+        readers=[]
+        def read(timeout):
+            readers.append(threading.current_thread())
+            if len(readers)==1:return message
+            received.set()
+            threading.Event().wait(timeout)
+            return None
+        with patch('unitree_sdk2py.core.channel.ChannelFactoryInitialize'), \
+             patch('unitree_sdk2py.core.channel.ChannelSubscriber') as subscriber:
+            sub=subscriber.return_value
+            sub.Read.side_effect=read
+            transport=UnitreeTransport('lo',0,SLOTS)
+            try:
+                sub.Init.assert_called_once_with()
+                self.assertTrue(received.wait(1))
+                self.assertEqual(transport.snapshot().tick,message.tick)
+                self.assertIsNot(readers[0],threading.current_thread())
+            finally:
+                transport.close()
+            self.assertFalse(readers[0].is_alive())
+            sub.Close.assert_called_once()
+
+    def test_check_mode_timeout_never_releases_or_sends(self):
+        t=self.transport()
+        t.enable_output=True
+        t.publisher=Mock()
+        with patch('unitree_sdk2py.comm.motion_switcher.motion_switcher_client.MotionSwitcherClient') as client:
+            client.return_value.CheckMode.return_value=(3104,None)
+            with self.assertRaisesRegex(RuntimeError,'CheckMode.*3104'):
+                t.release_control()
+            client.return_value.ReleaseMode.assert_not_called()
+            t.publisher.Write.assert_not_called()
 
     def transport(self):
         t=UnitreeTransport.__new__(UnitreeTransport)
