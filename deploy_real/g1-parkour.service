@@ -1,0 +1,19 @@
+[Unit]
+Description=G1 Parkour handheld standby and Chinese voice feedback
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=unitree
+WorkingDirectory=/home/unitree/RoboMimicDeploy_G1
+ExecStartPre=/usr/bin/sha256sum --quiet -c SHA256SUMS
+ExecStart=/home/unitree/RoboMimicDeploy_G1/parkour.sh --standby
+Restart=no
+KillSignal=SIGINT
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

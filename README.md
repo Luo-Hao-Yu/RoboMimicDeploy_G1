@@ -7,7 +7,7 @@ This guide covers the **Unitree G1 23DoF** and the default **512envs** policy. O
 | Task | Where to run it | How to start | How to stop |
 | --- | --- | --- | --- |
 | [MuJoCo simulation](#mujoco-simulation) | Laptop, no robot connection required | The policy starts immediately. Center the gamepad sticks or use the numeric keypad. | Center both sticks or press keypad `5` to clear commands. Close the main MuJoCo window to exit. |
-| [Onboard control](#onboard-control-on-pc2) | SSH into PC2 from the laptop. Use the Unitree remote. | Complete the read-only and safety checks. Press `Start` to take control. Once `ready` and both feet are stable on the ground, press `A` to engage the policy. | Center both sticks. Confirm the harness can support the robot, then press `Select` or `F1`. |
+| [Onboard control](#onboard-control-on-pc2) | PC2 starts in standby. Use the Unitree remote. | Hold and release the right function key. After the checks pass, press `Start`. Once `ready` and both feet are stable on the ground, press `A` to engage the policy. | Center both sticks. Confirm the harness can support the robot, then press `Select` or `F1`. |
 | [Direct laptop control](#direct-laptop-control) | Laptop, with Ethernet connected throughout the test | Run the controller on the laptop and follow the same remote sequence as on PC2. | Follow the same shutdown procedure as on PC2. |
 
 **Run only one controller on the robot network.** The current installation runs on PC2. When you connect over SSH, the laptop provides the terminal. Leave the laptop controller stopped.
@@ -119,6 +119,21 @@ Use the same start time and key sequence for both runs. Check `policy_dir` and `
 
 ## Onboard control on PC2
 
+### Operate from the handheld remote
+
+The [g1-parkour.service](deploy_real/g1-parkour.service) unit runs `./parkour.sh --standby` at boot. In standby it listens to the remote without opening the camera or sending motor commands. No laptop, external Ethernet cable or SSH session is required. Keep internal `eth0` and the USB camera connected. Leave cables alone during motion. The service uses the default **0.30 m/s** forward command limit. It does not pick up a temporary `slow.yaml`.
+
+Complete the [read-only checks](#2-run-the-read-only-checks) and [preflight checks](#4-prepare-for-motor-control). Keep the overhead harness in place, confirm the independent emergency stop works and rule out other controllers. **Do not launch another controller manually.**
+
+1. **Query status.** Tap the right function key just below A and immediately left of START (verified as SDK `F2`). Listen for the current state in Chinese. If you hear nothing, check the logs before continuing.
+2. **Wake PC2.** Center both sticks. Hold that key alone for about 3 seconds (accepted range 2–8 seconds), then release. PC2 checks LowState, depth and inference. Wait for “检查通过，等待按启动键接管”. To test wake-up alone, press Select here. The session times out after about 60 seconds without takeover.
+3. **Take control.** Press and release Start. “关节姿态就绪” means the robot is holding joint positions without active balance. With both feet stable, torso upright and sticks centered, tap A. Once stable at zero command, ease the left stick forward and use the right stick to turn. See the [control table](#5-take-control-stand-and-walk-at-low-speed).
+4. **Exit.** Center both sticks and confirm the harness can bear the weight. Press Select or F1. After takeover the program attempts roughly one second of damping before ending output. A new hold is required to wake it again. After a fault, tap the function key for the last error and investigate before retrying.
+
+Speech reports program phases and commanded velocities. Messages may be delayed or combined. Observe actual motion even at zero command. Sustained stick input without corresponding updates for about 0.35 seconds triggers an exit. The separate remote stream can go silent at rest, so the program cannot reliably detect radio loss at rest. Use an independent emergency stop. See the [service and log guide (Chinese)](docs/sim2real_23dof.md#开机待命手柄唤醒和中文语音).
+
+### Foreground testing over SSH
+
 Complete the [read-only checks](#2-run-the-read-only-checks), optionally [cap the forward command](#3-optional-low-speed-configuration), then review the [preflight checks](#4-prepare-for-motor-control), [remote controls](#5-take-control-stand-and-walk-at-low-speed) and [shutdown procedure](#6-shut-down-and-review-the-logs).
 
 ### 1. Log in and verify the installation
@@ -140,7 +155,7 @@ ip -br -4 addr show dev eth0
 
 Both checksum commands are silent on success. Confirm that `eth0` is `UP` at `192.168.123.164/24`. Investigate any checksum mismatch before continuing.
 
-**Keep the Ethernet cable connected and the SSH terminal open throughout the test.** The controller runs in the foreground. Losing the SSH session can terminate it.
+With the robot supported and the service in standby, run `sudo systemctl stop g1-parkour.service`. **Keep Ethernet connected and SSH open throughout foreground testing.** Losing the session can terminate the process. Manual `--enable` runs without voice prompts. Once the foreground program exits, run `sudo systemctl start g1-parkour.service` to restore standby.
 
 ### 2. Run the read-only checks
 

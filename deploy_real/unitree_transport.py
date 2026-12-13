@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+from functools import lru_cache
 import os
 from pathlib import Path
 import struct
@@ -9,6 +10,14 @@ import threading
 import time
 import numpy as np
 from .robot_state import RobotState
+
+
+@lru_cache(maxsize=1)
+def _motion_switcher(client_type):
+    # Each SDK client starts a permanent DDS reply thread. Reuse it across wakes.
+    client = client_type()
+    client.Init()
+    return client
 
 
 def fill_motor_command(message, motor_indices, target_q, kp, kd, mode_machine):
@@ -123,20 +132,21 @@ class UnitreeTransport:
                 raise RuntimeError(self.last_error)
             return copy.deepcopy(self.latest)
 
-    def release_control(self, timeout_s=5.0):
+    def release_control(self, timeout_s=5.0, cancel=None):
         if not self.enable_output:
             raise RuntimeError('Monitoring cannot release robot control')
         from unitree_sdk2py.comm.motion_switcher.motion_switcher_client import MotionSwitcherClient
-        client = MotionSwitcherClient()
+        client = _motion_switcher(MotionSwitcherClient)
         client.SetTimeout(min(timeout_s, 2.0))
-        client.Init()
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
             code, result = client.CheckMode()
-            if code != 0 or not isinstance(result, dict) or 'name' not in result:
+            if code != 0 or not isinstance(result, dict) or not isinstance(result.get('name'), str):
                 raise RuntimeError(f'MotionSwitcher CheckMode failed: {code}, {result}')
             if not result['name']:
                 return
+            if cancel is not None and cancel.is_set():
+                raise RuntimeError('Remote stop before control handover')
             result = client.ReleaseMode()
             code = result[0] if isinstance(result, tuple) else result
             if code != 0:

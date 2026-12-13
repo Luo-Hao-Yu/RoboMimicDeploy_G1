@@ -64,6 +64,19 @@ class TransportTests(unittest.TestCase):
             client.return_value.ReleaseMode.assert_not_called()
             t.publisher.Write.assert_not_called()
 
+    def test_stop_during_check_mode_cancels_release(self):
+        t=self.transport()
+        t.enable_output=True
+        cancel=threading.Event()
+        def check():
+            cancel.set()
+            return 0,{'name':'active'}
+        with patch('unitree_sdk2py.comm.motion_switcher.motion_switcher_client.MotionSwitcherClient') as client:
+            client.return_value.CheckMode.side_effect=check
+            with self.assertRaisesRegex(RuntimeError,'Remote stop'):
+                t.release_control(cancel=cancel)
+            client.return_value.ReleaseMode.assert_not_called()
+
     def transport(self):
         t=UnitreeTransport.__new__(UnitreeTransport)
         t.motor_indices=SLOTS;t.lock=threading.Lock();t.latest=None;t.last_error=None;t.last_tick=None;t.crc=CRC()

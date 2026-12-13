@@ -16,9 +16,10 @@ import numpy as np
 from deploy_real.real_config import DEFAULT_CONFIG, load_config
 from deploy_real.parkour_policy import ParkourPolicy
 from deploy_real.robot_state import RobotState
-from deploy_real.control import Controller, Phase, ActionSample, JointTrackingError, PostureNotReadyError, validate_state, velocity_command, START, SELECT, F1, A
+from deploy_real.control import Controller, Phase, ActionSample, JointTrackingError, PostureNotReadyError, validate_state, velocity_command, START, SELECT, F1, F2, A
 from deploy_real.depth_source import create_depth_source, preprocess_depth
 from deploy_real.path_control import RealPathControl
+from deploy_real.onboard import STOPPING, exclusive_session, fault_text, serve
 
 
 def checked_depth(source, now_ns, policy, control):
@@ -42,8 +43,9 @@ def checked_depth(source, now_ns, policy, control):
 
 class InferenceWorker:
     """Never owns DDS publisher; motor watchdog runs independently of inference."""
-    def __init__(self, policy, transport, source, cfg):
+    def __init__(self, policy, transport, source, cfg, remote=None):
         self.policy, self.transport, self.source, self.cfg = policy, transport, source, cfg
+        self.remote = remote
         self.path_control = RealPathControl(cfg.get('path_control'), cfg['control'])
         self.lock = threading.Lock()
         self.generation = 0
@@ -93,6 +95,8 @@ class InferenceWorker:
                     self.path_control.reset()
                     generation = requested_generation
                 requested = velocity_command(state, self.cfg['control']) if use_remote else np.zeros(3,np.float32)
+                if self.remote and not self.remote.motion_fresh(time.monotonic()):
+                    requested[:] = 0.
                 command = self.path_control.update(state, requested)
                 inference_start = time.monotonic_ns()
                 action, target = self.policy.step(state, command, image)
@@ -177,7 +181,7 @@ def camera_check(policy, cfg, seconds, report=None):
                 path.write_text(json.dumps(result,indent=2)+'\n')
 
 
-def run(cfg, policy, enable, seconds, report=None, state_only=False):
+def run(cfg, policy, enable, seconds, report=None, state_only=False, remote=None):
     from deploy_real.unitree_transport import UnitreeTransport
     control=cfg['control']
     if control['max_forward_m_s']>policy.cfg['commands']['base_velocity']['ranges']['lin_vel_x'][1] or control['max_yaw_rad_s']>policy.cfg['commands']['base_velocity']['ranges']['ang_vel_z'][1]:
@@ -216,7 +220,7 @@ def run(cfg, policy, enable, seconds, report=None, state_only=False):
             while source.read() is None:
                 if time.monotonic()>deadline:raise TimeoutError('No camera frame received')
                 time.sleep(.01)
-            worker=InferenceWorker(policy,transport,source,cfg)
+            worker=InferenceWorker(policy,transport,source,cfg,remote)
             worker.request(0,not enable)
             worker.thread.start()
         start=time.monotonic(); last_print=start
@@ -225,10 +229,13 @@ def run(cfg, policy, enable, seconds, report=None, state_only=False):
             state=transport.snapshot()
             now=time.monotonic_ns()
             if state is None:raise ValueError('LowState disappeared')
-            if state.buttons & (SELECT|F1):
+            if state.buttons & (SELECT|F1) or (remote and remote.stop.is_set()):
+                if remote:remote.say(STOPPING, urgent=True)
                 print('Remote stop requested',flush=True)
                 break
             rising=controller.buttons(state)
+            if remote and rising == F2 and state.buttons == F2:
+                remote.speaker.say(remote.status)
             if state_only:
                 age=(now-state.received_at_ns)*1e-9
                 if age>control['state_timeout_s']:raise ValueError('LowState timeout')
@@ -251,14 +258,20 @@ def run(cfg, policy, enable, seconds, report=None, state_only=False):
                 elif (now-action.created_ns)*1e-9>control['action_timeout_s']:
                     raise ValueError('Policy inference watchdog expired')
                 if enable:
+                    if remote:
+                        stamp = time.monotonic()
+                        rising = remote.controls(controller.phase,state,steps,stamp-start,stamp)
                     if controller.phase==Phase.WAITING and rising&START and action is not None:
                         if np.any(np.abs(state.sticks)>control['joystick_deadzone']):
                             raise ValueError('Center sticks before Start')
-                        transport.release_control()
+                        if remote:
+                            transport.release_control(cancel=remote.stop)
+                        else:
+                            transport.release_control()
                         owns_control=True
                         state=transport.snapshot();now=time.monotonic_ns()
                         validate_state(state,now,control,policy,cfg['expected_mode_machine'])
-                        if state.buttons & (SELECT|F1):
+                        if state.buttons & (SELECT|F1) or (remote and remote.stop.is_set()):
                             raise ValueError('Remote stop during control handover')
                         controller.begin_ramp(state,now)
                         print('Phase: ramp',flush=True)
@@ -270,6 +283,7 @@ def run(cfg, policy, enable, seconds, report=None, state_only=False):
                     output=controller.output(state,now,action)
                     if output is not None:
                         transport.send(*output,mode_machine=mode_machine)
+                        if remote:remote.announce_output(controller,action)
                         recovering = controller.tracking_guard.active
                         if recovering != was_tracking_recovery:
                             print('Tracking recovery: '+('limiting targets' if recovering else 'normal tracking resumed'), flush=True)
@@ -322,9 +336,10 @@ def run(cfg, policy, enable, seconds, report=None, state_only=False):
         if worker is not None:
             result.update(worker.statistics())
             result['policy_hz'] = result['policy_steps']/result['seconds']
-        if not state_only and result['policy_steps']==0:raise ValueError('No inference completed')
+        if not state_only and not remote and result['policy_steps']==0:raise ValueError('No inference completed')
         print(json.dumps(result,indent=2),flush=True)
     except BaseException as exc:
+        if remote:remote.say(fault_text(exc), urgent=True)
         result['failure_monotonic_ns'] = time.monotonic_ns()
         result['phase_at_failure'] = controller.phase.value
         controller.fault(exc)
@@ -426,6 +441,8 @@ def run(cfg, policy, enable, seconds, report=None, state_only=False):
                 path.write_text(json.dumps(result,indent=2)+'\n')
             except OSError as save_error:
                 print(f'Could not save requested report: {save_error}',file=sys.stderr)
+    if remote and (result.get('cleanup_errors') or (owns_control and result['shutdown']['stop_reason']!='interval_complete')):
+        raise RuntimeError('Control shutdown failed')
 
 
 def main():
@@ -436,6 +453,7 @@ def main():
     modes.add_argument('--camera-check',action='store_true',help='Read camera only, no DDS')
     modes.add_argument('--state-only',action='store_true',help='Subscribe LowState only, no camera/control')
     modes.add_argument('--enable',action='store_true',help='Allow Start/A to take motor control')
+    modes.add_argument('--standby',action='store_true',help='Onboard only: wait for F2, then require Start and A')
     parser.add_argument('--network')
     parser.add_argument('--seconds',type=float)
     parser.add_argument('--steps',type=int,default=200)
@@ -445,10 +463,21 @@ def main():
         parser.error('steps and seconds must be positive')
     cfg=load_config(args.config)
     if args.network:cfg['network']=args.network
+    if args.standby and (args.seconds or args.report or cfg['camera']['source']!='realsense'):
+        parser.error('--standby requires a local RealSense and automatic session logs without a time limit')
     policy=ParkourPolicy(cfg['policy_config'])
-    if args.self_test:self_test(policy,args.steps)
-    elif args.camera_check:camera_check(policy,cfg,args.seconds or 5,args.report)
-    else:run(cfg,policy,args.enable,args.seconds,args.report,args.state_only)
+    if args.standby:
+        def session(remote):
+            with exclusive_session(ROOT):
+                run(cfg,policy,True,None,remote=remote)
+        with exclusive_session(ROOT,'standby'):
+            serve(cfg,session)
+    elif args.self_test:self_test(policy,args.steps)
+    elif args.state_only:run(cfg,policy,False,args.seconds,args.report,True)
+    else:
+        with exclusive_session(ROOT):
+            if args.camera_check:camera_check(policy,cfg,args.seconds or 5,args.report)
+            else:run(cfg,policy,args.enable,args.seconds,args.report)
 
 
 if __name__=='__main__':

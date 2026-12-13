@@ -7,7 +7,7 @@ import numpy as np
 from deploy_mujoco.gamepad_control import axis_velocity
 from deploy_real.tracking_guard import TrackingGuard, TrackingGuardError
 
-START, SELECT, F1, A = (1 << n for n in (2, 3, 6, 8))
+START, SELECT, F1, F2, A = (1 << n for n in (2, 3, 6, 7, 8))
 
 
 class Phase(str, Enum):
