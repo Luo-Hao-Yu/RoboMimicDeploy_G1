@@ -4,5 +4,12 @@
 __pycache__/
 *.py[cod]
 outputs/
+# The interactive MuJoCo entry point needs both scene files.
+!/outputs/
+/outputs/*
+!/outputs/g1_gap_demo/
+/outputs/g1_gap_demo/*
+!/outputs/g1_gap_demo/planks.xml
+!/outputs/g1_gap_demo/planks_depth_local.xml
 multirun/
 logs/

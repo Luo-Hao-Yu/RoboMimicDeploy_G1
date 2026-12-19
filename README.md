@@ -49,7 +49,9 @@ For `js1`, run `python deploy_mujoco/deploy_mujoco.py --gamepad-device /dev/inpu
 python deploy_mujoco/deploy_mujoco.py --control keyboard
 ```
 
-Both modes load the [simulation configuration](config/g1_23dof/parkour/params/deploy.yaml), [plank course](g1_description/g1_23dof_parkour/scene.xml) and [exported models](config/g1_23dof/parkour/exported). Look for `verified_export` and either `input=gamepad` or `input=keyboard` in the terminal. The depth preview opens by default. Physics runs at 200 Hz of simulation time and the policy updates at 50 Hz.
+Both modes load the [simulation configuration](config/g1_23dof/parkour/params/deploy.yaml), [plank course](outputs/g1_gap_demo/planks.xml) and [exported models](config/g1_23dof/parkour/exported). The default [depth scene](outputs/g1_gap_demo/planks_depth_local.xml) shows the policy gaps 28 cm wide and 60 cm deep. Physical gaps remain 20 cm wide and 5 cm deep. For the original depth view, add `--xml-path g1_description/g1_23dof_parkour/scene.xml`.
+
+Look for `verified_export` and either `input=gamepad` or `input=keyboard` in the terminal. The depth preview opens by default. Physics runs at 200 Hz of simulation time and the policy updates at 50 Hz.
 
 ### 3. Stand, walk, turn and stop
 

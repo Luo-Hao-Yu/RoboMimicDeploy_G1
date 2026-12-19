@@ -8,6 +8,8 @@ Type=simple
 User=unitree
 WorkingDirectory=/home/unitree/RoboMimicDeploy_G1
 ExecStartPre=/usr/bin/sha256sum --quiet -c SHA256SUMS
+# network-online.target can precede NetworkManager assigning the PC2 address.
+ExecStartPre=/bin/sh -c 'echo "Waiting for eth0 link and IPv4"; until grep -qx up /sys/class/net/eth0/operstate && ip -o -4 addr show dev eth0 scope global | grep -q " inet "; do sleep 1; done'
 ExecStart=/home/unitree/RoboMimicDeploy_G1/parkour.sh --standby
 Restart=no
 KillSignal=SIGINT

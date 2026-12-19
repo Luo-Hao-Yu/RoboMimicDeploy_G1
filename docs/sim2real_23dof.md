@@ -31,6 +31,10 @@ sudo systemctl disable --now g1-parkour.service
 sudo systemctl enable --now g1-parkour.service
 ```
 
+### 开机后短按 F2 没有应答
+
+服务会先等机内 `eth0` 链路接通并取得 IPv4 地址，再启动 DDS。用上方命令检查本次开机日志，出现 `STANDBY: wireless input only` 后再短按 F2。若卡在 `Waiting for eth0 link and IPv4` 或出现 `eth0: does not match an available interface`，在 PC2 执行 `ip -br -4 addr show dev eth0`。本机应显示 `UP` 和 `192.168.123.164/24`。当前系统启动超时为 90 秒。若服务已进入 `failed`，确认网络就绪、机器人有防坠保护且无其他控制程序后，执行 `sudo systemctl start g1-parkour.service`。不要用 Start 或 A 排查语音。
+
 ### SSH 前台调试
 
 手动调试前先在待命状态执行 `sudo systemctl stop g1-parkour.service`。以下前台流程全程保留网线和 SSH，`--enable` 沿用原有 Start / A 流程，不带语音。调试结束且程序已退出后可用 `sudo systemctl start g1-parkour.service` 恢复待命。

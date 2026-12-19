@@ -126,6 +126,11 @@ class G123Tests(unittest.TestCase):
         path, cfg = load_deploy_config(args.config, DEPLOY_ROOT)
         self.assertEqual(path, POLICY / 'params/deploy.yaml')
         self.assertEqual(resolve_path(cfg['xml_path'], DEPLOY_ROOT), ASSETS / 'scene.xml')
+        scene = resolve_path(args.xml_path, DEPLOY_ROOT, base=path.parent)
+        self.assertEqual(scene, DEPLOY_ROOT / 'outputs/g1_gap_demo/planks.xml')
+        self.assertTrue(scene.is_file())
+        self.assertTrue(scene.with_name('planks_depth_local.xml').is_file())
+        self.assertEqual(build_parser().parse_args(['--xml-path', cfg['xml_path']]).xml_path, cfg['xml_path'])
         self.assertEqual(len(cfg['sdk_joint_names']), 23)
 
 

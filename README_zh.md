@@ -47,7 +47,9 @@ python deploy_mujoco/deploy_mujoco.py
 python deploy_mujoco/deploy_mujoco.py --control keyboard
 ```
 
-两个入口都会加载[仿真配置](config/g1_23dof/parkour/params/deploy.yaml)、[木板场景](g1_description/g1_23dof_parkour/scene.xml)和[导出模型](config/g1_23dof/parkour/exported)。终端会显示 `verified_export` 以及 `input=gamepad` 或 `input=keyboard`。默认打开深度预览。物理仿真频率为 200 Hz，策略频率为 50 Hz。
+两个入口都会加载[仿真配置](config/g1_23dof/parkour/params/deploy.yaml)、[木板场景](outputs/g1_gap_demo/planks.xml)和[导出模型](config/g1_23dof/parkour/exported)。默认[深度场景](outputs/g1_gap_demo/planks_depth_local.xml)将策略看到的板缝放大为宽 28 cm、深 60 cm，物理板缝仍宽 20 cm、深 5 cm。要使用原始深度图，加上 `--xml-path g1_description/g1_23dof_parkour/scene.xml`。
+
+终端会显示 `verified_export` 以及 `input=gamepad` 或 `input=keyboard`。默认打开深度预览。物理仿真频率为 200 Hz，策略频率为 50 Hz。
 
 ### 3. 从站立到行走、转向和退出
 
