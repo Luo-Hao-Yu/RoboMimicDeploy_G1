@@ -1,18 +1,18 @@
 {
   "status": "PASSED",
-  "checkpoint": "/workspace/instinctlab/logs/instinct_rl/g1_23dof_gaps_foothold/20261216_195312_from20261019_210434/model_45000.pt",
-  "checkpoint_iteration": 45000,
+  "checkpoint": "/workspace/instinctlab/logs/instinct_rl/g1_23dof_shallow_gap/20261220_180653_from20261216_195312/model_55000.pt",
+  "checkpoint_iteration": 55000,
   "samples": 20,
   "onnxruntime": "1.23.2",
   "provider": "CPUExecutionProvider",
-  "max_absolute_error": 2.288818359375e-05,
+  "max_absolute_error": 1.3828277587890625e-05,
   "tolerance": {
     "atol": 0.0001,
     "rtol": 0.0001
   },
   "models": {
     "0-depth_encoder.onnx": {
-      "sha256": "45647167c8f61b99732bc644c92b62e5e7d2a40a9436a0dc6089807777333503",
+      "sha256": "5012bbf5f6a97b77a00fc92af1903c93081d2cafb5675f342aec4065b93fe19f",
       "opset": {
         "ai.onnx": 18
       },
@@ -28,7 +28,7 @@
       ]
     },
     "actor.onnx": {
-      "sha256": "faf2616e373da2b8243c01ad8afa2655ac2ab7b65c69e40c7f8df4f2e35d62ca",
+      "sha256": "19bd26dc9c3278d2690e45b2a9d91aa44d7f5b2b5fa16f8e237541e74e8cdf87",
       "opset": {
         "ai.onnx": 12
       },

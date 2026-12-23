@@ -49,7 +49,9 @@ For `js1`, run `python deploy_mujoco/deploy_mujoco.py --gamepad-device /dev/inpu
 python deploy_mujoco/deploy_mujoco.py --control keyboard
 ```
 
-Both modes load the [simulation configuration](config/g1_23dof/parkour/params/deploy.yaml), [plank course](outputs/g1_gap_demo/planks.xml) and [exported models](config/g1_23dof/parkour/exported). The default [depth scene](outputs/g1_gap_demo/planks_depth_local.xml) shows the policy gaps 28 cm wide and 60 cm deep. Physical gaps remain 20 cm wide and 5 cm deep. For the original depth view, add `--xml-path g1_description/g1_23dof_parkour/scene.xml`.
+Both modes load the [simulation configuration](config/g1_23dof/parkour/params/deploy.yaml) and [exported models](config/g1_23dof/parkour/exported). The configured [shallow-gap course](g1_description/g1_23dof_parkour/scene.xml) uses the same geometry for depth and collisions. Gaps are 20 cm wide and 5 cm deep, matching the ShallowGap training course.
+
+To compare with the previous enhanced view, add `--xml-path outputs/g1_gap_demo/planks.xml`. This automatically loads the [enhanced depth scene](outputs/g1_gap_demo/planks_depth_local.xml), which shows gaps 28 cm wide and 60 cm deep to the camera alone. With `model_55000.pt`, this mismatch can cause a fall near the first gap.
 
 Look for `verified_export` and either `input=gamepad` or `input=keyboard` in the terminal. The depth preview opens by default. Physics runs at 200 Hz of simulation time and the policy updates at 50 Hz.
 

@@ -1,7 +1,7 @@
 {
   "robot": "Unitree G1 23dof",
-  "task": "Instinct-Parkour-Target-Amp-G1-23dof-PlatformCourse-Play-v0",
-  "checkpoint": "/workspace/instinctlab/logs/instinct_rl/g1_23dof_gaps_foothold/20261216_195312_from20261019_210434/model_45000.pt",
+  "task": "Instinct-Parkour-Target-Amp-G1-23dof-ShallowGap-Play-v0",
+  "checkpoint": "/workspace/instinctlab/logs/instinct_rl/g1_23dof_shallow_gap/20261220_180653_from20261216_195312/model_55000.pt",
   "urdf_sha256": "5d5a7380ec2f747e82dfd7c61fe70515715d413c3521a02911ef5dd9a007e374",
   "root_body": "pelvis",
   "policy_dt_s": 0.02,

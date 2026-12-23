@@ -25,12 +25,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=str(DEFAULT_FSM_CONFIG),
         help="FSM config for mimic motion lookup",
     )
-    # --xml-path 指定物理仿真和主窗口使用的场景，优先于 deploy.yaml 中的 xml_path。
-    # 默认 planks.xml 的板缝宽 20 cm、深 5 cm。程序自动加载同目录的 planks_depth_local.xml，
-    # 仅将策略看到的板缝放大为宽 28 cm、深 60 cm，实际碰撞地形保持不变。
-    # 使用原始深度图进行对照时，指定 --xml-path g1_description/g1_23dof_parkour/scene.xml。
-    parser.add_argument("--xml-path", type=str, default="outputs/g1_gap_demo/planks.xml",
-                        help="MuJoCo scene XML (default: %(default)s, with enhanced gap depth)")
+    # 默认沿用 deploy.yaml 的 scene.xml，深度相机和碰撞模型共用宽 20 cm、深 5 cm 的浅沟。
+    # 对照实验可指定 --xml-path outputs/g1_gap_demo/planks.xml，程序会自动加载同目录的
+    # planks_depth_local.xml，仅将相机看到的间隙放大为宽 28 cm、深 60 cm。
+    parser.add_argument("--xml-path", type=str, default=None,
+                        help="Override the scene in deploy.yaml (default G1 course uses original shallow-gap depth)")
     parser.add_argument("--simulation-dt", type=float, default=None)
     parser.add_argument("--simulation-duration", type=float, default=None)
     parser.add_argument("--control", choices=("keyboard", "gamepad"), default=None,

@@ -13,3 +13,4 @@ outputs/
 !/outputs/g1_gap_demo/planks_depth_local.xml
 multirun/
 logs/
+*.mp4

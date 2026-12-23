@@ -8,7 +8,7 @@ import numpy as np
 import yaml
 
 from deploy_mujoco.deploy_mujoco_env import (
-    DepthHistoryBuffer, _deploy_env_cfg_for_interface, _setup_simulation,
+    DepthHistoryBuffer, _deploy_env_cfg_for_interface, _inferred_depth_xml_path, _setup_simulation,
     _load_depth_encoder_actor_onnx, _run_depth_encoder_actor_onnx, _validate_export_interface,
     build_mujoco_sdk_maps, DeployEnv,
 )
@@ -125,13 +125,18 @@ class G123Tests(unittest.TestCase):
         args = build_parser().parse_args([])
         path, cfg = load_deploy_config(args.config, DEPLOY_ROOT)
         self.assertEqual(path, POLICY / 'params/deploy.yaml')
-        self.assertEqual(resolve_path(cfg['xml_path'], DEPLOY_ROOT), ASSETS / 'scene.xml')
-        scene = resolve_path(args.xml_path, DEPLOY_ROOT, base=path.parent)
-        self.assertEqual(scene, DEPLOY_ROOT / 'outputs/g1_gap_demo/planks.xml')
-        self.assertTrue(scene.is_file())
-        self.assertTrue(scene.with_name('planks_depth_local.xml').is_file())
-        self.assertEqual(build_parser().parse_args(['--xml-path', cfg['xml_path']]).xml_path, cfg['xml_path'])
+        self.assertIsNone(args.xml_path)
+        scene = resolve_path(cfg['xml_path'], DEPLOY_ROOT, base=path.parent)
+        self.assertEqual(scene, ASSETS / 'scene.xml')
+        self.assertIsNone(_inferred_depth_xml_path(scene))
         self.assertEqual(len(cfg['sdk_joint_names']), 23)
+
+    def test_enhanced_gap_depth_is_opt_in(self):
+        from deploy_mujoco.deploy_mujoco import build_parser
+        args = build_parser().parse_args(['--xml-path', 'outputs/g1_gap_demo/planks.xml'])
+        scene = ROOT / args.xml_path
+        self.assertTrue(scene.is_file())
+        self.assertEqual(_inferred_depth_xml_path(scene), scene.with_name('planks_depth_local.xml'))
 
 
 if __name__ == '__main__':

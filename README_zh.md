@@ -47,7 +47,9 @@ python deploy_mujoco/deploy_mujoco.py
 python deploy_mujoco/deploy_mujoco.py --control keyboard
 ```
 
-两个入口都会加载[仿真配置](config/g1_23dof/parkour/params/deploy.yaml)、[木板场景](outputs/g1_gap_demo/planks.xml)和[导出模型](config/g1_23dof/parkour/exported)。默认[深度场景](outputs/g1_gap_demo/planks_depth_local.xml)将策略看到的板缝放大为宽 28 cm、深 60 cm，物理板缝仍宽 20 cm、深 5 cm。要使用原始深度图，加上 `--xml-path g1_description/g1_23dof_parkour/scene.xml`。
+两种控制方式都会加载[仿真配置](config/g1_23dof/parkour/params/deploy.yaml)和[导出模型](config/g1_23dof/parkour/exported)。默认使用配置中的[原始浅沟场景](g1_description/g1_23dof_parkour/scene.xml)。深度相机和碰撞模型共用宽 20 cm、深 5 cm 的板缝，与 ShallowGap 策略的训练场景一致。
+
+要对照旧版增强深度，可加 `--xml-path outputs/g1_gap_demo/planks.xml`。程序会自动加载[增强深度场景](outputs/g1_gap_demo/planks_depth_local.xml)，仅将相机看到的板缝放大为宽 28 cm、深 60 cm。使用 `model_55000.pt` 时，这种视觉差异可能导致机器人在第一道缝附近摔倒。
 
 终端会显示 `verified_export` 以及 `input=gamepad` 或 `input=keyboard`。默认打开深度预览。物理仿真频率为 200 Hz，策略频率为 50 Hz。
 
