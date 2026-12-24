@@ -14,3 +14,5 @@ outputs/
 multirun/
 logs/
 *.mp4
+*.onnx
+*.json
