@@ -6,7 +6,7 @@ This guide covers the **Unitree G1 23DoF** and the default **512envs** policy. O
 
 | Task | Where to run it | How to start | How to stop |
 | --- | --- | --- | --- |
-| [MuJoCo simulation](#mujoco-simulation) | Laptop, no robot connection required | The policy starts immediately. Center the gamepad sticks or use the numeric keypad. | Center both sticks or press keypad `5` to clear commands. Close the main MuJoCo window to exit. |
+| [MuJoCo simulation](#mujoco-simulation) | Laptop, no robot connection required | The policy starts immediately. Use the gamepad by default or WASD in keyboard mode. | Center both sticks or press Space to clear commands. Close the main MuJoCo window to exit. |
 | [Onboard control](#onboard-control-on-pc2) | PC2 starts in standby. Use the Unitree remote. | Hold and release the right function key. After the checks pass, press `Start`. Once `ready` and both feet are stable on the ground, press `A` to engage the policy. | Center both sticks. Confirm the harness can support the robot, then press `Select` or `F1`. |
 | [Direct laptop control](#direct-laptop-control) | Laptop, with Ethernet connected throughout the test | Run the controller on the laptop and follow the same remote sequence as on PC2. | Follow the same shutdown procedure as on PC2. |
 
@@ -43,7 +43,7 @@ python deploy_mujoco/deploy_mujoco.py
 
 For `js1`, run `python deploy_mujoco/deploy_mujoco.py --gamepad-device /dev/input/js1`. If the terminal shows `Gamepad unavailable`, the program holds all commands at zero and retries. Center the sticks again after reconnecting. If the sticks drift, try `--gamepad-deadzone 0.15` to increase the default deadzone of 0.12.
 
-**Keyboard.** Close any running simulation and restart with keyboard input. Click the main MuJoCo window to give it focus and use the numeric keypad.
+**Keyboard.** Close any running simulation and restart with keyboard input. Click the main MuJoCo window to give it focus, then use WASD.
 
 ```bash
 python deploy_mujoco/deploy_mujoco.py --control keyboard
@@ -57,19 +57,19 @@ Look for `verified_export` and either `input=gamepad` or `input=keyboard` in the
 
 ### 3. Stand, walk, turn and stop
 
-The 23DoF simulation runs the policy immediately. **You do not need to press Start or A.** Observe the robot at zero command first, then practice moving, stopping and turning on the starting platform.
+The 23DoF simulation runs the policy immediately. The `Start` and `A` startup sequence applies only to the physical robot's remote. Observe the robot at zero command first, then practice moving, stopping and turning on the starting platform.
 
-| Action | Gamepad | Numeric keypad |
+| Action | Gamepad | Keyboard (WASD) |
 | --- | --- | --- |
-| Stand at zero command | Center both sticks and wait for `Gamepad ready`. | Commands start at zero. Press `5` to reset them. |
-| Move forward | Gently push the left stick forward. Push farther to increase speed. | `6` increases the forward command. `4` reduces it to zero. |
-| Turn | Move the right stick left or right. | `9` increases yaw rate (left). `3` decreases it (right). |
-| Walk straight after a turn | Keep the left stick forward and center the right stick. | Press `5` to clear both commands, then `6` to move forward. |
-| Stop moving | Center both sticks. | Press `5` to clear forward and turn commands. |
+| Stand at zero command | Center both sticks and wait for `Gamepad ready`. | Commands start at zero. Press Space to reset them. |
+| Move forward | Gently push the left stick forward. Push farther to increase speed. | `W` increases the forward command. `S` reduces it to zero without changing the turn command. |
+| Turn | Move the right stick left or right. | `A` increases yaw rate (left). `D` decreases it (right). |
+| Walk straight after a turn | Keep the left stick forward and center the right stick. | Tap `D` after a left turn or `A` after a right turn to clear yaw while keeping the forward command. |
+| Stop moving | Center both sticks. | Press Space to clear forward and turn commands. |
 | Exit or restart | Close the main MuJoCo window. Run the command again to restart at the beginning of the course. | Same as for the gamepad. |
 
-- Forward commands range from 0 to 0.65 m/s and yaw commands from −1 to +1 rad/s. The current configuration disables reverse and lateral motion, so keypad `8` and `2` have no effect.
-- **Keyboard commands persist after you release the key.** The increment is 1.0. Starting from zero, one press of `6` reaches 0.65 m/s and one press of `9` or `3` reaches the yaw limit. Use the gamepad or the offscreen tests below for low speeds.
+- **Keyboard commands persist after you release the key.** The increment is 1.0. Starting from zero, one press of `W` reaches 0.65 m/s. Pressing `A` or `D` once gives +1 or −1 rad/s, respectively. The current configuration disables reverse and lateral motion. Use the gamepad or the offscreen tests below for low speeds.
+- The numeric keypad still works. Keys `6`, `4`, `9`, `3` and `5` correspond to `W`, `S`, `A`, `D` and Space, respectively.
 - The interactive session runs for up to 600 seconds by default. Add `--simulation-duration 60` to limit it to a minute. Observe where the robot actually stops after you clear the command.
 
 ### 4. Test forward commands offscreen

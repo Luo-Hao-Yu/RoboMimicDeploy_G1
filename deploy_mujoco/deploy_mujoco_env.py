@@ -1458,24 +1458,36 @@ def _make_key_callback(
     wz = tuple(cmd_ranges["ang_vel_z"])
 
     def key_callback(keycode: int) -> None:
-        if keycode == glfw.KEY_KP_6:
+        if keycode in (glfw.KEY_W, glfw.KEY_KP_6):
             velocity_command[0] = min(velocity_command[0] + CMD_STEP, vx[1])
-        elif keycode == glfw.KEY_KP_4:
+        elif keycode in (glfw.KEY_S, glfw.KEY_KP_4):
             velocity_command[0] = max(velocity_command[0] - CMD_STEP, vx[0])
         elif keycode == glfw.KEY_KP_8:
             velocity_command[1] = min(velocity_command[1] + CMD_STEP, vy[1])
         elif keycode == glfw.KEY_KP_2:
             velocity_command[1] = max(velocity_command[1] - CMD_STEP, vy[0])
-        elif keycode == glfw.KEY_KP_9:
+        elif keycode in (glfw.KEY_A, glfw.KEY_KP_9):
             velocity_command[2] = min(velocity_command[2] + CMD_STEP, wz[1])
-        elif keycode == glfw.KEY_KP_3:
+        elif keycode in (glfw.KEY_D, glfw.KEY_KP_3):
             velocity_command[2] = max(velocity_command[2] - CMD_STEP, wz[0])
-        elif keycode == glfw.KEY_KP_5:
+        elif keycode in (glfw.KEY_SPACE, glfw.KEY_KP_5):
             velocity_command[:] = 0.0
         else:
             return
 
     return key_callback
+
+
+def _wasd_display_flags(viewer):
+    # MuJoCo handles these shortcuts even when its UI panels are hidden.
+    render, visual = viewer.user_scn.flags, viewer.opt.flags
+    shortcuts = {
+        glfw.KEY_W: (render, mujoco.mjtRndFlag.mjRND_WIREFRAME),
+        glfw.KEY_S: (render, mujoco.mjtRndFlag.mjRND_SHADOW),
+        glfw.KEY_A: (visual, mujoco.mjtVisFlag.mjVIS_AUTOCONNECT),
+        glfw.KEY_D: (visual, mujoco.mjtVisFlag.mjVIS_STATIC),
+    }
+    return {key: (flags, index, flags[index]) for key, (flags, index) in shortcuts.items()}
 
 
 def _load_depth_model_if_needed(
@@ -2039,6 +2051,9 @@ def run_deploy(config_path: str, args: Any) -> None:
         if cmd_ranges and control_mode == "keyboard" else None
     )
     print(f"input={control_mode}")
+    keys: deque[int] = deque()
+    if key_callback is not None:
+        print("W/S: speed up/down | A/D: turn left/right | Space: stop (commands persist on release)")
     target_sdk_q = env.target_sdk_joint_pos()
     target_dq = np.zeros(env.num_joints, dtype=np.float32)
 
@@ -2048,10 +2063,11 @@ def run_deploy(config_path: str, args: Any) -> None:
         with managed_passive_viewer(
             mj_model,
             mj_data,
-            key_callback=key_callback,
+            key_callback=keys.append if key_callback is not None else None,
             show_left_ui=False,
             show_right_ui=False,
         ) as viewer:
+            display_flags = _wasd_display_flags(viewer) if key_callback is not None else {}
             viewer_cfg = deploy_cfg.get("viewer") or {}
             for key in ("lookat", "distance", "azimuth", "elevation"):
                 if key in viewer_cfg:
@@ -2078,7 +2094,19 @@ def run_deploy(config_path: str, args: Any) -> None:
                     runtime.after_action(action)
                     target_sdk_q = env.target_sdk_joint_pos()
                     env.episode_length += 1
-                    viewer.sync()
+                    if keys and key_callback is not None:
+                        with viewer.lock():
+                            # W/S changes appear in user_scn only after sync.
+                            viewer.sync()
+                            while keys:
+                                key = keys.popleft()
+                                key_callback(key)
+                                if key in display_flags:
+                                    flags, index, original = display_flags[key]
+                                    flags[index] = original
+                            viewer.sync()
+                    else:
+                        viewer.sync()
 
                 sleep_s = sim_dt - (time.time() - step_start)
                 if sleep_s > 0:

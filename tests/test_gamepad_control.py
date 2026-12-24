@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import glfw
 import numpy as np
 import yaml
 
@@ -14,6 +15,25 @@ RANGES = {'lin_vel_x': [-0.5, 1.0], 'lin_vel_y': [-0.3, 0.3], 'ang_vel_z': [-1.0
 
 def axis(number, value, initial=False):
     return struct.pack('=IhBB', 0, value, 0x82 if initial else 0x02, number)
+
+
+class KeyboardTests(unittest.TestCase):
+    def test_wasd_and_space(self):
+        from deploy_mujoco.deploy_mujoco_env import _make_key_callback
+        command = np.zeros(3, dtype=np.float32)
+        press = _make_key_callback(dict(RANGES, lin_vel_x=[0, 0.65]), command)
+        for key, expected in [
+            (glfw.KEY_W, [0.65, 0, 0]),
+            (glfw.KEY_A, [0.65, 0, 1]),
+            (glfw.KEY_D, [0.65, 0, 0]),
+            (glfw.KEY_D, [0.65, 0, -1]),
+            (glfw.KEY_S, [0, 0, -1]),
+            (glfw.KEY_S, [0, 0, -1]),
+            (glfw.KEY_W, [0.65, 0, -1]),
+            (glfw.KEY_SPACE, [0, 0, 0]),
+        ]:
+            press(key)
+            np.testing.assert_allclose(command, expected)
 
 
 class GamepadTests(unittest.TestCase):
